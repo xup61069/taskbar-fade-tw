@@ -2,6 +2,9 @@
 *.exe
 *.dll
 *.whl
+*.res
+*.o
+standalone/icon-preview.png
 
 # 本機設定與備份
 TaskbarFade.ini

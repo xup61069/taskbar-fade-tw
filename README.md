@@ -19,6 +19,7 @@
 * **背景瀏覽器也可變暗**：第二台螢幕上可見的瀏覽器視窗也能套用（含遮擋檢查，不會蓋到前景程式）。
 * **喚醒邊距、專用延遲/速度、僅最大化、游標在視窗內喚醒、閒置不全黑、邊緣羽化、覆蓋顏色（純黑/深灰/深藍灰）** 等細部設定。
 * **效能最佳化**：瀏覽器視窗只在背景每秒掃描一次；每幀只做輕量檢查；覆蓋層圖像只在 alpha 變化時重填。不注入瀏覽器處理序、不攔截訊息，瀏覽器本身不受影響。
+* **設定 UI（單檔版）**：托盤右鍵選「設定...」即可在圖形介面調整全部工作列與瀏覽器設定，套用後立即生效（寫入同目錄 `TaskbarFade.ini`）。
 
 ## 兩種用法
 
@@ -37,13 +38,14 @@
 1. 直接執行 `TaskbarFade.exe`：會註冊「開機自動啟動」（登錄機碼 `HKCU\...\Run\TaskbarFadeTW`），並在系統托盤常駐。
 2. 托盤圖示操作：
    * 左鍵雙擊：暫停 / 繼續變暗
-   * 右鍵選單：暫停或繼續、重新載入設定、勾選/取消「開機自動啟動」、結束
+   * 右鍵選單：暫停或繼續、設定...、重新載入設定、勾選/取消「開機自動啟動」、結束
 3. 命令列參數：
    * `--no-autostart`：本次不註冊開機自動啟動
    * `--uninstall-autostart`：取消開機自動啟動後結束
    * `--quit`：優雅結束正在常駐的實例（還原工作列與覆蓋層）
+   * `--settings`：啟動後直接開啟設定視窗
    * `--help`：顯示說明
-4. 進階設定（選用）：把 `TaskbarFade.ini` 放在 exe 同目錄，`[TaskbarFade]` 區段的鍵名與 Windhawk 設定相同（見 `standalone/TaskbarFade.ini.example`），在托盤選單點「重新載入設定」即可生效。沒有 ini 時使用內建預設值。
+4. 設定：托盤右鍵「設定...」開啟圖形介面（工作列與瀏覽器全部設定），點「套用設定」即寫入同目錄 `TaskbarFade.ini` 並立即生效；也可手動編輯 ini（`[TaskbarFade]` 區段鍵名與 Windhawk 設定相同，見 `standalone/TaskbarFade.ini.example`）後在托盤點「重新載入設定」。沒有 ini 時使用內建預設值。
 
 解除安裝：執行 `TaskbarFade.exe --quit` 結束常駐，再執行 `TaskbarFade.exe --uninstall-autostart` 取消自啟，或在托盤右鍵取消勾選「開機自動啟動」，最後刪除 exe 即可。
 
@@ -64,13 +66,16 @@
 
 ## 從原始碼建置
 
-需求：Python 3、MinGW-w64 的 clang++（若已安裝 Windhawk，會自動使用其內附的編譯器）。
+需求：Python 3、MinGW-w64 的 clang++（若已安裝 Windhawk，會自動使用其內附的編譯器）；圖示資源編譯需要 `windres` 或 Windows SDK 的 `rc.exe`（找不到時 build.ps1 會略過圖示仍可建置）。
 
 ```powershell
 # 1) 由 Windhawk 模組原始碼產生單檔版原始碼（請勿直接改產生的檔案）
 python tools/generate-standalone.py
 
-# 2) 編譯出單檔 TaskbarFade.exe（靜態連結，僅相依系統 DLL）
+# 2) （選用）重新產生圖示 TaskbarFade.ico（需要 Pillow）
+python tools/make-icon.py
+
+# 3) 編譯出單檔 TaskbarFade.exe（靜態連結，僅相依系統 DLL，含圖示資源）
 powershell -ExecutionPolicy Bypass -File standalone/build.ps1
 ```
 

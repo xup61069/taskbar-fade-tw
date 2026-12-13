@@ -28,9 +28,35 @@ $baseFlags = @(
     "-O2", "-mwindows", $src, "-o", $out
 )
 
+# Compile the icon resource if a resource compiler is available.
+$resFile = $null
+$rcFile = Join-Path $here "TaskbarFade.rc"
+$windres = Get-Command windres -ErrorAction SilentlyContinue
+if (-not $windres) { $windres = Get-Command llvm-windres -ErrorAction SilentlyContinue }
+$rcExe = $null
+if (-not $windres) {
+    $rcExe = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\rc.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+}
+if ($windres) {
+    $resFile = Join-Path $here "TaskbarFade.res.o"
+    & $windres.Source -O coff $rcFile $resFile
+    if ($LASTEXITCODE -ne 0) { throw "Resource compile failed (exit code $LASTEXITCODE)" }
+    Write-Host "Resource: $resFile (windres)"
+} elseif ($rcExe) {
+    $resFile = Join-Path $here "TaskbarFade.res"
+    & $rcExe.FullName /nologo /fo $resFile $rcFile
+    if ($LASTEXITCODE -ne 0) { throw "Resource compile failed (exit code $LASTEXITCODE)" }
+    Write-Host "Resource: $resFile (rc.exe)"
+} else {
+    Write-Warning "No resource compiler (windres/rc.exe) found; building without embedded icon."
+}
+
 if ($clang) {
     Write-Host "Using compiler: $clang"
-    & $clang "-x" "c++" "-target" "x86_64-w64-mingw32" @baseFlags "-static" "-stdlib=libc++" -luser32 -lgdi32 -lshell32
+    $linkArgs = @("-target", "x86_64-w64-mingw32") + $baseFlags + @("-static", "-stdlib=libc++")
+    if ($resFile) { $linkArgs += $resFile }
+    & $clang @linkArgs -luser32 -lgdi32 -lshell32
     if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)" }
 } else {
     $gpp = Get-Command g++ -ErrorAction SilentlyContinue
@@ -38,7 +64,9 @@ if ($clang) {
         throw "clang++ / g++ not found. Install MinGW-w64 or Windhawk (bundled compiler) and retry."
     }
     Write-Host "Using compiler: $($gpp.Source)"
-    & $gpp @baseFlags "-static" -luser32 -lgdi32 -lshell32
+    $linkArgs = $baseFlags + @("-static")
+    if ($resFile) { $linkArgs += $resFile }
+    & $gpp @linkArgs -luser32 -lgdi32 -lshell32
     if ($LASTEXITCODE -ne 0) { throw "Build failed (exit code $LASTEXITCODE)" }
 }
 
