@@ -1,0 +1,59 @@
+; TaskbarFade.ini 範例（單檔自啟版進階設定）
+; 把本檔改名為 TaskbarFade.ini 放到 TaskbarFade.exe 同目錄，
+; 再在托盤選單點「重新載入設定」即可生效。沒有 ini 時使用內建預設值。
+; 所有數值鍵與 Windhawk 版設定相同；布林值 1=開啟、0=關閉。
+
+[TaskbarFade]
+; 工作列變暗透明度 (0-100)
+DimTransparency=50
+; 滑鼠離開工作列後變暗延遲（毫秒）
+HoverFadeDelay=0
+; 逐螢幕喚醒工作列 (1/0)
+PerMonitorHover=0
+; 啟用閒置隱藏 (1/0)
+EnableIdleFade=1
+; 智慧閒置：有視窗前景時不完全隱藏 (1/0)
+SmartIdle=0
+; 閒置時隱藏桌面圖示 (1/0)
+HideDesktopIcons=0
+; 閒置逾時（秒）
+IdleTimeout=15
+; 喚醒/變暗速度（毫秒）
+FadeDuration=250
+; 閒置淡出速度（毫秒）
+IdleFadeDuration=2000
+; 動畫流暢度 FPS (15-120)
+TargetFPS=60
+
+; 啟用瀏覽器工具列變暗 (1/0)
+EnableBrowserFade=1
+; 適用瀏覽器：0=全部支援 1=僅 Chromium 家族 2=僅 Firefox 家族 3=僅 Edge 4=自訂清單
+BrowserTargetMode=0
+; 自訂處理序清單（模式 4 時使用，逗號或分號分隔）
+CustomBrowserProcesses=msedge.exe;chrome.exe
+; 瀏覽器工具列變暗程度 (0-100)
+BrowserDimDarkness=50
+; 工具列範圍大小 px @96 DPI，0=自動
+BrowserStripSize=0
+; 工具列位置：0=上方 1=左側
+BrowserStripPosition=0
+; 喚醒邊距 px
+BrowserWakeMargin=16
+; 瀏覽器離開延遲（毫秒），-1=跟隨全域
+BrowserHoverFadeDelay=-1
+; 瀏覽器喚醒/變暗速度（毫秒），-1=跟隨全域
+BrowserFadeDuration=-1
+; 游標在瀏覽器視窗內就喚醒 (1/0)
+WakeWhenCursorInBrowserWindow=0
+; 僅最大化時變暗 (1/0)
+OnlyWhenMaximized=0
+; 背景瀏覽器也變暗 (1/0)
+DimBackgroundBrowsers=0
+; 選單/彈窗開啟時暫停變暗 (1/0)
+SuspendWhilePopupOpen=1
+; 閒置時瀏覽器工具列全黑 (1/0)
+BrowserIdleToBlack=1
+; 工具列邊緣羽化 (1/0)
+BrowserFeatherEdge=1
+; 覆蓋顏色：0=純黑 1=深灰 2=深藍灰
+BrowserOverlayColor=0
