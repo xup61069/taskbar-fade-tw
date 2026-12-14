@@ -664,11 +664,12 @@ bool IsTargetBrowserProcess(const ProcessInfo& info, int mode,
 }
 
 bool IsBrowserFullscreen(HWND hwnd, const RECT& r) {
-    // A maximized window extends past the monitor edge (invisible border),
-    // while a fullscreen/kiosk window exactly covers the monitor rect.
-    if (IsZoomed(hwnd)) {
-        return false;
-    }
+    // 注意：Chromium 全螢幕時 IsZoomed() 同樣回傳 true（樣式仍保留
+    // WS_MAXIMIZE），不能用 IsZoomed 區分。實測差異：
+    //   一般最大化：rect 超出螢幕約 8px（隱形邊框），且帶
+    //     WS_CAPTION | WS_THICKFRAME。
+    //   全螢幕（F11 / 影片全螢幕）：rect 恰等於螢幕，且樣式同時
+    //     去掉 WS_CAPTION 與 WS_THICKFRAME（沉浸式無邊框）。
     HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
     if (!mon) {
         return false;
@@ -677,8 +678,24 @@ bool IsBrowserFullscreen(HWND hwnd, const RECT& r) {
     if (!GetMonitorInfoW(mon, &mi)) {
         return false;
     }
-    return r.left == mi.rcMonitor.left && r.top == mi.rcMonitor.top &&
-           r.right == mi.rcMonitor.right && r.bottom == mi.rcMonitor.bottom;
+    const RECT& m = mi.rcMonitor;
+    bool coversMonitor = r.left <= m.left && r.top <= m.top &&
+                         r.right >= m.right && r.bottom >= m.bottom;
+    if (!coversMonitor) {
+        return false;
+    }
+    LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+    bool hasFrame = (style & WS_CAPTION) || (style & WS_THICKFRAME);
+    if (!hasFrame) {
+        return true; // 無邊框 + 蓋滿螢幕 = 全螢幕
+    }
+    // 有邊框時，只有「恰等於螢幕且未最大化」的貼齊視窗才算全螢幕
+    bool exact = r.left == m.left && r.top == m.top &&
+                 r.right == m.right && r.bottom == m.bottom;
+    if (exact && !IsZoomed(hwnd)) {
+        return true;
+    }
+    return false;
 }
 
 // fullCheck=true (1 Hz): owner/class/title/cloaked/process-family checks.
@@ -784,6 +801,12 @@ bool UpdateBrowserStripRect(BrowserWindowState& browser, const BrowserStripParam
     int sizePx = MulDiv(logical, (int)dpi, 96);
     if (sizePx < 1) {
         sizePx = 1;
+    }
+    // 小視窗保護（例如子母畫面 PiP）：工具列範圍超過視窗尺寸 1/3 就不套用，
+    // 避免一條黑帶蓋住大半個小視窗畫面。
+    int dim = (params.stripPosition == 1) ? (r.right - r.left) : (r.bottom - r.top);
+    if (sizePx > dim / 3) {
+        return false;
     }
     if (params.stripPosition == 1) {
         int right = r.left + sizePx;
