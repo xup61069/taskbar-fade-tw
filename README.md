@@ -18,7 +18,7 @@
 * **彈窗保護**：瀏覽器選單、擴充功能彈窗等子視窗在前景時自動暫停變暗。
 * **背景瀏覽器也可變暗**：第二台螢幕上可見的瀏覽器視窗也能套用（含遮擋檢查，不會蓋到前景程式）。
 * **喚醒邊距、專用延遲/速度、僅最大化、游標在視窗內喚醒、閒置不全黑、邊緣羽化、覆蓋顏色（純黑/深灰/深藍灰）** 等細部設定。
-* **效能最佳化**：瀏覽器視窗只在背景每秒掃描一次；每幀只做輕量檢查；覆蓋層圖像只在 alpha 變化時重填。不注入瀏覽器處理序、不攔截訊息，瀏覽器本身不受影響。
+* **事件驅動高效能核心**：以 WinEvent 追蹤前景、位置、顯示、隱藏、最小化與虛擬桌面狀態；低速維護掃描只作自我修復。靜止與動畫期間不再反覆列舉視窗、開啟處理序或查詢 DPI／cloaked。Raw Input 與位置事件會合併更新，覆蓋層只在尺寸、樣式或 alpha 實際改變時寫入像素。不注入瀏覽器處理序、不攔截訊息，瀏覽器本身不受影響。
 * **設定 UI（單檔版）**：托盤右鍵選「設定...」即可在圖形介面調整全部工作列與瀏覽器設定，套用後立即生效（寫入同目錄 `TaskbarFade.ini`）。
 
 ## 兩種用法
@@ -69,17 +69,19 @@
 需求：Python 3、MinGW-w64 的 clang++（若已安裝 Windhawk，會自動使用其內附的編譯器）；圖示資源編譯需要 `windres` 或 Windows SDK 的 `rc.exe`（找不到時 build.ps1 會略過圖示仍可建置）。
 
 ```powershell
-# 1) 由 Windhawk 模組原始碼產生單檔版原始碼（請勿直接改產生的檔案）
-python tools/generate-standalone.py
-
-# 2) （選用）重新產生圖示 TaskbarFade.ico（需要 Pillow）
+# （選用）重新產生圖示 TaskbarFade.ico（需要 Pillow）
 python tools/make-icon.py
 
-# 3) 編譯出單檔 TaskbarFade.exe（靜態連結，僅相依系統 DLL，含圖示資源）
+# 自動重新產生原始碼並編譯單檔 TaskbarFade.exe
+# O3 + LTO、靜態連結，僅相依系統 DLL，含圖示資源
 powershell -ExecutionPolicy Bypass -File standalone/build.ps1
 ```
 
-產生的 `standalone/TaskbarFade.cpp` 由 `taskbar-fade-fork.wh.cpp` 核心邏輯 + `standalone/standalone-shim.inc`（設定 shim）+ `standalone/standalone-main.inc`（托盤/自啟/入口）組成；修改功能請改模組原始碼後重新產生。
+`build.ps1` 會先執行 `tools/generate-standalone.py`，避免誤用舊的產生碼。產生的 `standalone/TaskbarFade.cpp` 由 `taskbar-fade-fork.wh.cpp` 核心邏輯 + `standalone/standalone-shim.inc`（設定 shim）+ `standalone/standalone-main.inc`（托盤/自啟/入口）組成；修改功能請改模組原始碼，請勿直接改產生的檔案。
+
+## 高效能架構
+
+v3 核心不再使用固定週期的忙碌輪詢。單一工作執行緒擁有控制視窗、全部覆蓋層與 WinEvent hooks，並以單一動態計時器協調輸入、維護與動畫期限；沒有工作時會阻塞在系統訊息迴圈。設定採版本化快照，只有設定變更時才複製與鎖定。詳見 [效能與架構說明](docs/PERFORMANCE.md)。
 
 ## 授權與致謝
 

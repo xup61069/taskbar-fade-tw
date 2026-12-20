@@ -77,9 +77,8 @@ static void SaTogglePause() {
         g_paused = true;
     } else {
         SaReloadConfig();
-        WhTool_ModInit();
-        g_workerRunning = true;
-        g_paused = false;
+        g_workerRunning = WhTool_ModInit() != 0;
+        g_paused = !g_workerRunning;
     }
     SaUpdateTrayTip();
 }
@@ -224,8 +223,8 @@ static void SaSaveSettingsFromUI() {
     SaReloadConfig();
     if (g_workerRunning) {
         WhTool_ModUninit();
-        WhTool_ModInit();
-        g_workerRunning = true;
+        g_workerRunning = WhTool_ModInit() != 0;
+        g_paused = !g_workerRunning;
     }
 
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_INFO;
@@ -363,7 +362,7 @@ static void SaOpenSettings() {
     int winW = rc.right - rc.left;
     int winH = rc.bottom - rc.top;
 
-    RECT work = {0};
+    RECT work{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     int x = work.left + ((work.right - work.left) - winW) / 2;
     int y = work.top + ((work.bottom - work.top) - winH) / 2;
@@ -432,8 +431,9 @@ static LRESULT CALLBACK SaTrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                     if (g_workerRunning) {
                         WhTool_ModUninit();
                         SaReloadConfig();
-                        WhTool_ModInit();
-                        g_workerRunning = true;
+                        g_workerRunning = WhTool_ModInit() != 0;
+                        g_paused = !g_workerRunning;
+                        SaUpdateTrayTip();
                     } else {
                         SaReloadConfig();
                     }
@@ -559,7 +559,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     lstrcpynW(g_nid.szTip, L"工作列與瀏覽器工具列自動變暗", ARRAYSIZE(g_nid.szTip));
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 
-    WhTool_ModInit();
+    if (!WhTool_ModInit()) {
+        Shell_NotifyIconW(NIM_DELETE, &g_nid);
+        DestroyWindow(g_trayHwnd);
+        if (hMutex) {
+            CloseHandle(hMutex);
+        }
+        MessageBoxW(NULL, L"無法初始化背景工作執行緒。", L"TaskbarFade", MB_OK | MB_ICONERROR);
+        return 1;
+    }
     g_workerRunning = true;
 
     if (openSettings) {

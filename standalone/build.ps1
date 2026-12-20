@@ -4,8 +4,20 @@
 $ErrorActionPreference = "Stop"
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Split-Path -Parent $here
 $src = Join-Path $here "TaskbarFade.cpp"
 $out = Join-Path $here "TaskbarFade.exe"
+
+# Always regenerate so the standalone binary cannot silently contain stale core code.
+$python = Get-Command python -ErrorAction SilentlyContinue
+if ($python) {
+    & $python.Source (Join-Path $root "tools/generate-standalone.py")
+    if ($LASTEXITCODE -ne 0) { throw "Source generation failed (exit code $LASTEXITCODE)" }
+} elseif (-not (Test-Path $src)) {
+    throw "Python 3 is required to generate TaskbarFade.cpp."
+} else {
+    Write-Warning "Python 3 not found; using the existing generated TaskbarFade.cpp."
+}
 
 $clangCandidates = @(
     "C:\Program Files\Windhawk\Compiler\bin\clang++.exe",
@@ -25,7 +37,9 @@ $baseFlags = @(
     "-DUNICODE", "-D_UNICODE",
     "-DWINVER=0x0A00", "-D_WIN32_WINNT=0x0A00", "-D_WIN32_IE=0x0A00",
     "-DNTDDI_VERSION=0x0A000008", "-D__USE_MINGW_ANSI_STDIO=0",
-    "-O2", "-mwindows", $src, "-o", $out
+    "-Wall", "-Wextra", "-Wpedantic",
+    "-O3", "-DNDEBUG", "-flto", "-ffunction-sections", "-fdata-sections",
+    "-mwindows", $src, "-o", $out, "-Wl,--gc-sections", "-Wl,-O1"
 )
 
 # Compile the icon resource if a resource compiler is available.
